@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Mein Vokabel-Scanner</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 20px; background: #f4f4f9; }
+        #flashcard { border: 2px solid #333; padding: 40px; margin: 20px auto; width: 300px; background: white; border-radius: 10px; cursor: pointer; font-size: 1.5em; }
+        .hidden { display: none; }
+        button { padding: 10px 20px; font-size: 1em; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <h1>Vokabel-Scanner 📸</h1>
+    <input type="file" id="imageInput" accept="image/*">
+    <div id="status">Wähle ein Foto deiner Vokabelliste aus.</div>
+
+    <hr>
+
+    <div id="learningArea" class="hidden">
+        <div id="flashcard">Klicke zum Starten</div>
+        <button onclick="nextCard('easy')">Gewusst!</button>
+        <button onclick="nextCard('hard')" style="background: #dc3545;">Nicht gewusst</button>
+    </div>
+
+    <script>
+        let vocabulary = [];
+        let currentIndex = 0;
+
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.getElementById('status').innerText = "Verarbeite Bild... bitte warten...";
+
+            // OCR Start
+            Tesseract.recognize(file, 'deu+eng').then(({ data: { text } }) => {
+                parseText(text);
+            });
+        });
+
+        function parseText(text) {
+            // Einfache Logik: Wir teilen Zeilen bei "-" oder ":"
+            const lines = text.split('\n');
+            vocabulary = lines.map(line => {
+                const parts = line.split(/[-:]/);
+                if(parts.length >= 2) {
+                    return { front: parts[0].trim(), back: parts[1].trim() };
+                }
+                return null;
+            }).filter(item => item !== null);
+
+            if (vocabulary.length > 0) {
+                document.getElementById('status').innerText = `${vocabulary.length} Vokabeln gefunden!`;
+                document.getElementById('learningArea').classList.remove('hidden');
+                showCard();
+            } else {
+                document.getElementById('status').innerText = "Konnte keine Vokabeln erkennen. Format: 'Wort - Übersetzung'";
+            }
+        }
+
+        function showCard() {
+            const card = document.getElementById('flashcard');
+            card.innerText = vocabulary[currentIndex].front;
+            card.onclick = () => {
+                card.innerText = vocabulary[currentIndex].back;
+            };
+        }
+
+        function nextCard(type) {
+            currentIndex = (currentIndex + 1) % vocabulary.length;
+            showCard();
+        }
+    </script>
+</body>
+</html>
